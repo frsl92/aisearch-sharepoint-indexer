@@ -21,7 +21,7 @@ there is no application to deploy and no need to run `azd deploy`.
 
 - An Azure subscription and permission to create subscription deployments,
   resource groups, resources and role assignments. **Contributor** plus
-  **Role Based Access Control Administrator** at subscription scope is one
+  **User Access Administrator** at subscription scope is one
   practical combination.
 - [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) and
   [Azure Developer CLI](https://learn.microsoft.com/azure/developer/azure-developer-cli/install-azd).

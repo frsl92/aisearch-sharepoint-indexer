@@ -162,6 +162,20 @@ verification/update. Retry just the enabled stages with:
 azd --environment dev hooks run postprovision
 ```
 
+The Search stage polls when a matching federated credential is not yet visible
+in Microsoft Graph. It checks immediately, then retries up to 10 times with
+30 seconds between attempts (up to five minutes of waiting, plus request time).
+This covers the read-after-write delay after the federation stage creates or
+updates a credential. Each attempt reads all credential pages; verification
+never creates or changes a trust. An already-visible trust needs no wait.
+An incompatible audience, malformed response or credential-list HTTP error
+fails immediately rather than being treated as propagation.
+
+If no matching trust appears within the retry budget, the hook fails before
+creating Search objects. Check the app, tenant and Search identity, have an
+administrator confirm the trust, and retry the hook. Do not remove and recreate
+credentials just to retry.
+
 Trust verification checks configuration, not token propagation or successful
 indexing. Inspect indexer execution history after setup and allow time for
 Entra and RBAC propagation.
