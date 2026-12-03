@@ -4,22 +4,20 @@ azd auth login --use-device-code
 
 # Create the environments
 
-# Before proceeding, create and edit the .env.dev file
+# Before proceeding, copy config_files\.env.example to config_files\.dev.env
+# and edit the non-secret settings. Never commit secrets.
 azd env new dev
-azd --environment dev env set --file .\config_files\.env.dev
-azd --environment dev env get-values
+azd --environment dev env set --file .\config_files\.dev.env
 azd --environment dev provision
 
-# Before proceeding, create and edit the .env.qa file
+# Before proceeding, create and edit config_files\.qa.env
 azd env new qa
-azd --environment qa env set --file .\config_files\.env.qa
-azd --environment qa env get-values
+azd --environment qa env set --file .\config_files\.qa.env
 azd --environment qa provision
 
-# Before proceeding, create and edit the .env.prd file
+# Before proceeding, create and edit config_files\.prd.env
 azd env new prd
-azd --environment prd env set --file .\config_files\.env.prd
-azd --environment prd env get-values
+azd --environment prd env set --file .\config_files\.prd.env
 azd --environment prd provision
 
 # If you need to wait for an admin to grant the permission for the search identity, run this after to re-run the provision script

@@ -79,3 +79,21 @@ def test_multi_service_account_and_rbac_are_available_for_image_modes(
         ".outputs.aiServicesEndpoint.value"
         in (compiled_template["outputs"]["AZURE_AI_SERVICES_ENDPOINT"]["value"])
     )
+
+
+def test_search_accepts_entra_tokens_and_api_keys(compiled_template: dict[str, Any]) -> None:
+    module = next(
+        resource
+        for resource in compiled_template["resources"]
+        if resource["type"] == "Microsoft.Resources/deployments"
+    )
+    search = next(
+        resource
+        for resource in module["properties"]["template"]["resources"]
+        if resource["type"] == "Microsoft.Search/searchServices"
+    )
+    # Authentication belongs to the common properties, before the SKU-specific branch.
+    properties = search["properties"].split(", if(equals(parameters('searchSku')", 1)[0]
+    assert "'disableLocalAuth', false()" in properties
+    assert "'aadOrApiKey'" in properties
+    assert "'aadAuthFailureMode', 'http401WithBearerChallenge'" in properties
