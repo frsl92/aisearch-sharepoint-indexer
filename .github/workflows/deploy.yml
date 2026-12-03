@@ -1,0 +1,93 @@
+name: Deploy Azure resources
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: GitHub environment and config_files/.<environment>.env to deploy
+        type: environment
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DEPLOY_ENV: ${{ inputs.environment }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_PRINCIPAL_ID: ${{ vars.AZURE_PRINCIPAL_ID }}
+      AZD_NON_INTERACTIVE: "true"
+      SHAREPOINT_APPLICATION_SECRET: ${{ secrets.SHAREPOINT_APPLICATION_SECRET }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate deployment selection
+        run: |
+          set -euo pipefail
+          if [[ ! "$DEPLOY_ENV" =~ ^[a-z][a-z0-9-]{0,31}$ ]]; then
+            echo "::error::Use a lowercase environment name of 1-32 letters, digits or hyphens, starting with a letter."
+            exit 1
+          fi
+          if [[ ! -f "config_files/.$DEPLOY_ENV.env" ]]; then
+            echo "::error::Missing committed config_files/.$DEPLOY_ENV.env."
+            exit 1
+          fi
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_PRINCIPAL_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Set the $name GitHub environment variable."
+              exit 1
+            fi
+          done
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install Azure Developer CLI
+        uses: Azure/setup-azd@v2
+
+      - name: Sign in with GitHub OIDC
+        run: |
+          azd auth login \
+            --client-id "$AZURE_CLIENT_ID" \
+            --tenant-id "$AZURE_TENANT_ID" \
+            --federated-credential-provider github
+
+      - name: Import selected environment
+        run: |
+          set -euo pipefail
+          config_file="config_files/.$DEPLOY_ENV.env"
+          # uv parses dotenv without executing the file as shell code.
+          uv run --env-file "$config_file" azd env new "$DEPLOY_ENV" --no-prompt
+          azd env set --environment "$DEPLOY_ENV" --file "$config_file"
+          # The workflow identity and selection take precedence over file values.
+          azd env set --environment "$DEPLOY_ENV" AZURE_ENV_NAME "$DEPLOY_ENV"
+          azd env set --environment "$DEPLOY_ENV" AZURE_TENANT_ID "$AZURE_TENANT_ID"
+          azd env set --environment "$DEPLOY_ENV" AZURE_PRINCIPAL_ID "$AZURE_PRINCIPAL_ID"
+          azd env set --environment "$DEPLOY_ENV" AZURE_PRINCIPAL_TYPE ServicePrincipal
+          if [[ -n "$SHAREPOINT_APPLICATION_SECRET" ]]; then
+            azd env set --environment "$DEPLOY_ENV" \
+              SHAREPOINT_APPLICATION_SECRET "$SHAREPOINT_APPLICATION_SECRET" >/dev/null
+          fi
+
+      - name: Provision resources and run enabled setup hooks
+        run: azd provision --environment "$DEPLOY_ENV" --no-prompt

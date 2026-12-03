@@ -9,4 +9,6 @@ dist/
 .env
 .env.*
 !.env.example
+# Only reviewed, non-secret per-environment configuration belongs in Git.
+*.local.env
 .azure/

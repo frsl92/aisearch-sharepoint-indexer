@@ -26,7 +26,12 @@ resource search 'Microsoft.Search/searchServices@2026-09-01-preview' = {
   properties: union({
     semanticSearch: searchSemanticSearch
     publicNetworkAccess: 'Enabled'
-    disableLocalAuth: true
+    disableLocalAuth: false
+    authOptions: {
+      aadOrApiKey: {
+        aadAuthFailureMode: 'http401WithBearerChallenge'
+      }
+    }
   }, searchSku == 'serverless' ? {} : {
     replicaCount: searchReplicaCount
     partitionCount: searchPartitionCount
